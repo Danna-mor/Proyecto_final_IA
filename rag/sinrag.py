@@ -10,8 +10,7 @@ class SinRag:
 
     def preguntar(self, pregunta):
     
-        pregunta = "¿Cuántos días puedo tener prestada una laptop del Laboratorio de Inteligencia Artificial?"
-
+        pregunta = "¿Cuántos años de vida tiene una medusa?"
         print("Pregunta:", pregunta)
         respuesta = self.modelo.invoke(pregunta)
         print("\nRespuesta del modelo SIN acceso al documento:\n")
