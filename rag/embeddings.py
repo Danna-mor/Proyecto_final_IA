@@ -20,13 +20,13 @@ class ComparardorEmbeddings(object):
 
     def comparar(self):
         frases = [
-        "El retraso en la entrega de un equipo se castiga con suspensión.",
-        "El laboratorio abre de lunes a viernes de 8 a 20 horas.",
-        "El servidor de GPU se reserva con 48 horas de anticipación.",
+        "El cuerpo de una medusa está formado por un 95 porciento de agua.",
+        "La especie de mayor relevancia ecológica y comercial en México es la medusa bola de cañón",
+        "Las medusas pueden vivir 100 años",
         "La receta lleva harina, huevo y azúcar.",
         ]
 
-        pregunta = "¿Qué pasa si devuelvo la laptop tarde?"
+        pregunta = "¿Cuántos años de vida tiene una medusa?"
 
         vectores = self.embeddings.embed_documents(frases)
         vector_pregunta = self.embeddings.embed_query(pregunta)
