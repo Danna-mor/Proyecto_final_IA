@@ -10,3 +10,13 @@ despues de unas pruebas con las preguntas ¿Cuanto tiempo vive una medusa?, ¿Cu
 ¿Cuanto tiempo puede vivir una medusa?
 ¿Cual es la especie de medusa principal en mexico?
 ¿cuantas especies de medusas se han identificado en mexico?
+# Cuarto commit: La interfaz grafica 
+se implento la carpeta: static, templates y el archivo app.py y en el rag un metodo para poderlo correr en web
+se han instalado algunas bibliotecas mas para que se vea bonito:
+-flask 
+-requirements.txt
+# ACTIVAR INTERFAZ GRAFICA
+Para probar la interfaz grafica:
+1-Arrancar en consola el archivo app.py
+2-Abrir el navegador y poner el siguiente link http://127.0.0.1:5000
+3-Disfrutar y preguntar 

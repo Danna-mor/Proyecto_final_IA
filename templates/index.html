@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Medusa AI | Asistente RAG</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+    <!-- fondo animado de medusas y plancton -->
+    <canvas id="mar"></canvas>
+    <div class="niebla"></div>
+
+    <div class="app">
+
+        <!-- encabezado -->
+        <header class="enc">
+            <div class="marca">
+                <h1>MEDUSA <span>IA</span></h1>
+                <p>Asistente inteligente con RAG</p>
+            </div>
+
+            <div class="der">
+                <div class="estado carga" id="estado">
+                    <span class="punto"></span>
+                    <span id="estTxt">CARGANDO MODELO</span>
+                </div>
+
+                <!-- logo medusa vectorial con brillo -->
+                <svg class="logo" viewBox="0 0 64 64" aria-label="logo medusa">
+                    <defs>
+                        <linearGradient id="gc" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0" stop-color="#00F5D4"/>
+                            <stop offset="1" stop-color="#9B5DE5"/>
+                        </linearGradient>
+                        <filter id="br" x="-50%" y="-50%" width="200%" height="200%">
+                            <feGaussianBlur stdDeviation="2.2" result="b"/>
+                            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+                        </filter>
+                    </defs>
+                    <g filter="url(#br)" fill="none" stroke="url(#gc)" stroke-width="2.4" stroke-linecap="round">
+                        <path d="M10 30 C10 6 54 6 54 30 C48 34 42 28 36 32 C30 36 24 28 18 32 C14 34 12 32 10 30Z" fill="rgba(0,245,212,.14)"/>
+                        <path class="t t1" d="M20 36 C16 44 24 48 20 58"/>
+                        <path class="t t2" d="M28 36 C24 46 32 50 28 60"/>
+                        <path class="t t3" d="M36 36 C40 46 32 50 36 60"/>
+                        <path class="t t4" d="M44 36 C48 44 40 48 44 58"/>
+                    </g>
+                </svg>
+            </div>
+        </header>
+
+        <!-- area de chat -->
+        <main class="chat" id="chat">
+            <section class="bienv" id="bienv">
+                <h2>¿Qué quieres saber de las <em>medusas</em>?</h2>
+                <p>Respondo únicamente con la información de tus documentos.</p>
+                <div class="sugs">
+                    <button class="sug" type="button">¿Qué es una medusa?</button>
+                    <button class="sug" type="button">¿Cómo se alimentan?</button>
+                    <button class="sug" type="button">¿Por qué brillan algunas?</button>
+                    <button class="sug" type="button">¿Cómo se reproducen?</button>
+                </div>
+            </section>
+        </main>
+
+        <!-- barra de escritura -->
+        <footer class="pie">
+            <form class="barra" id="form" autocomplete="off">
+                <input id="ent" type="text" placeholder="Pregúntale algo a Medusa AI..." maxlength="600" autofocus>
+                <button id="bot" type="submit" aria-label="enviar">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 12h14M13 6l6 6-6 6"/>
+                    </svg>
+                </button>
+            </form>
+            <small>Medusa AI puede equivocarse. Verifica las páginas citadas en tus documentos.</small>
+        </footer>
+
+    </div>
+
+<script>
+// ==========================================================
+// fondo: medusas y plancton en canvas (version optimizada)
+// ==========================================================
+
+const cv = document.getElementById("mar");
+const cx = cv.getContext("2d");
+
+let an = 0, al = 0;
+let med = [], part = [];
+const rat = { x: -999, y: -999 };
+const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// paleta en rgb
+const COLS = [
+    [0, 245, 212],   // cian
+    [0, 187, 249],   // azul
+    [155, 93, 229],  // violeta
+    [241, 91, 181]   // magenta
+];
+
+const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+// sprites de brillo pre-dibujados (uno por color)
+// asi no hay gradientes ni shadowBlur en cada frame
+function mkSpr(tam, paradas) {
+    return COLS.map(c => {
+        const s = document.createElement("canvas");
+        s.width = s.height = tam;
+        const g = s.getContext("2d");
+        const gr = g.createRadialGradient(tam / 2, tam / 2, 0, tam / 2, tam / 2, tam / 2);
+        paradas.forEach(p => gr.addColorStop(p[0], rgba(c, p[1])));
+        g.fillStyle = gr;
+        g.fillRect(0, 0, tam, tam);
+        return s;
+    });
+}
+
+const sprP = mkSpr(32, [[0, 1], [0.25, 0.6], [1, 0]]);    // plancton
+const sprH = mkSpr(96, [[0, 1], [0.5, 0.35], [1, 0]]);    // halo de medusa
+
+function ajustar() {
+    an = window.innerWidth;
+    al = window.innerHeight;
+    cv.width = an;     // resolucion 1x: mas rapido y se ve igual de suave
+    cv.height = al;
+    crear();
+}
+
+function crear() {
+    // menos medusas y particulas en pantallas chicas
+    const nm = an < 700 ? 3 : 5;
+    med = [];
+
+    for (let i = 0; i < nm; i++) {
+        const prof = rnd(0.45, 1);   // profundidad: lejos = pequena y tenue
+        med.push({
+            x: rnd(0, an),
+            y: rnd(0, al),
+            r: rnd(28, 62) * prof,
+            prof: prof,
+            ci: i % COLS.length,
+            vy: rnd(0.12, 0.3) * prof,
+            fase: rnd(0, 6.28),
+            vel: rnd(1.1, 1.8),
+            nt: 6,
+            lg: Math.floor(rnd(8, 12))
+        });
+    }
+
+    part = [];
+    const np = an < 700 ? 30 : 65;
+
+    for (let i = 0; i < np; i++) {
+        part.push({
+            x: rnd(0, an),
+            y: rnd(0, al),
+            r: rnd(0.6, 2.4),
+            vy: rnd(0.08, 0.4),
+            ci: Math.floor(rnd(0, 4)),
+            fase: rnd(0, 6.28),
+            tw: rnd(0.6, 1.8)
+        });
+    }
+}
+
+function dibMedusa(m, t) {
+    const col = COLS[m.ci];
+    const pul = Math.sin(t * m.vel + m.fase);       // pulso de la campana
+    const w = m.r * (1 + 0.09 * pul);
+    const h = m.r * 0.78 * (1 - 0.12 * pul);
+    const bri = 0.55 * m.prof;                      // brillo segun profundidad
+
+    cx.save();
+    cx.translate(m.x, m.y);
+
+    // halo luminoso (sprite)
+    cx.globalAlpha = 0.2 * bri;
+    cx.drawImage(sprH[m.ci], -w * 2.6, -w * 2.6, w * 5.2, w * 5.2);
+    cx.globalAlpha = 1;
+
+    // tentaculos: todos en un solo trazo y un solo gradiente
+    const seg = m.r * 0.2;
+    const tg = cx.createLinearGradient(0, 0, 0, m.lg * seg);
+    tg.addColorStop(0, rgba(col, 0.55 * bri));
+    tg.addColorStop(1, rgba(col, 0));
+
+    cx.lineCap = "round";
+    cx.beginPath();
+
+    for (let i = 0; i < m.nt; i++) {
+        const x0 = -w * 0.82 + (i * 1.64 * w) / (m.nt - 1);
+        cx.moveTo(x0, h * 0.1);
+
+        for (let j = 1; j <= m.lg; j++) {
+            const x = x0 + Math.sin(t * 1.4 + j * 0.55 + i) * m.r * 0.16 * (j / m.lg);
+            cx.lineTo(x, h * 0.1 + j * seg);
+        }
+    }
+
+    cx.strokeStyle = tg;
+    cx.lineWidth = Math.max(1, m.r * 0.035);
+    cx.stroke();
+
+    // brazos orales (mas gruesos y cortos), tambien en un solo trazo
+    cx.beginPath();
+
+    for (let i = -1; i <= 1; i++) {
+        cx.moveTo(i * w * 0.25, h * 0.1);
+
+        for (let j = 1; j <= 5; j++) {
+            cx.lineTo(i * w * 0.25 + Math.sin(t * 1.8 + j * 0.8 + i) * m.r * 0.12, h * 0.1 + j * seg);
+        }
+    }
+
+    cx.strokeStyle = rgba(col, 0.35 * bri);
+    cx.lineWidth = Math.max(2, m.r * 0.08);
+    cx.stroke();
+
+    // campana
+    cx.beginPath();
+    cx.moveTo(-w, 0);
+    cx.bezierCurveTo(-w, -h * 1.55, w, -h * 1.55, w, 0);
+    cx.quadraticCurveTo(w * 0.5, h * 0.25 + pul * 3, 0, h * 0.08);
+    cx.quadraticCurveTo(-w * 0.5, h * 0.25 + pul * 3, -w, 0);
+    cx.closePath();
+
+    const bg = cx.createLinearGradient(0, -h * 1.2, 0, h * 0.3);
+    bg.addColorStop(0, rgba(col, 0.42 * bri));
+    bg.addColorStop(1, rgba(col, 0.06 * bri));
+    cx.fillStyle = bg;
+    cx.fill();
+    cx.strokeStyle = rgba(col, 0.55 * bri);
+    cx.lineWidth = 1.4;
+    cx.stroke();
+
+    // reflejo interno
+    cx.beginPath();
+    cx.ellipse(-w * 0.25, -h * 0.55, w * 0.32, h * 0.2, -0.4, 0, 6.283);
+    cx.fillStyle = "rgba(255,255,255," + (0.08 * bri) + ")";
+    cx.fill();
+
+    cx.restore();
+}
+
+let tt = 0, ult = 0;
+
+function anima(ahora) {
+    requestAnimationFrame(anima);
+
+    // limita a ~30 fps: el movimiento es lento y no se nota
+    if (ahora - ult < 33) return;
+    const dt = Math.min((ahora - ult) / 1000, 0.1);
+    ult = ahora;
+
+    tt += dt;
+    const k = dt * 60;   // factor para mantener la misma velocidad
+
+    cx.clearRect(0, 0, an, al);
+
+    // 'lighter' suma luz: da el efecto neon
+    cx.globalCompositeOperation = "lighter";
+
+    for (const m of med) {
+        // sube mas rapido al contraer la campana
+        const imp = 1 + Math.sin(tt * m.vel + m.fase);
+        m.y -= m.vy * (0.4 + imp) * k;
+        m.x += Math.sin(tt * 0.4 + m.fase) * 0.25 * k;
+
+        // reaparece abajo cuando sale por arriba
+        if (m.y < -m.r * 5) {
+            m.y = al + m.r * 2;
+            m.x = rnd(0, an);
+        }
+        dibMedusa(m, tt);
+    }
+
+    for (const p of part) {
+        p.y -= p.vy * k;
+        p.x += Math.sin(tt * p.tw + p.fase) * 0.2 * k;
+
+        // el plancton se aparta suavemente del mouse
+        const dx = p.x - rat.x, dy = p.y - rat.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < 14000) {
+            const f = 1 - d2 / 14000;
+            p.x += dx * 0.02 * f;
+            p.y += dy * 0.02 * f;
+        }
+
+        if (p.y < -5) { p.y = al + 5; p.x = rnd(0, an); }
+
+        // brillo parpadeante con sprite (sin shadowBlur)
+        const tw = 0.35 + 0.65 * Math.abs(Math.sin(tt * p.tw + p.fase));
+        const s = p.r * 7;
+        cx.globalAlpha = 0.8 * tw;
+        cx.drawImage(sprP[p.ci], p.x - s / 2, p.y - s / 2, s, s);
+    }
+
+    cx.globalAlpha = 1;
+    cx.globalCompositeOperation = "source-over";
+}
+
+window.addEventListener("resize", ajustar);
+window.addEventListener("mousemove", e => { rat.x = e.clientX; rat.y = e.clientY; });
+
+ajustar();
+
+if (quieto) {
+    // si el usuario pide menos movimiento: un solo cuadro
+    cx.globalCompositeOperation = "lighter";
+    med.forEach(m => dibMedusa(m, 1));
+} else {
+    requestAnimationFrame(anima);
+}
+
+// ==========================================================
+// chat
+// ==========================================================
+
+const chat = document.getElementById("chat");
+const form = document.getElementById("form");
+const ent = document.getElementById("ent");
+const bot = document.getElementById("bot");
+const est = document.getElementById("estado");
+const estTxt = document.getElementById("estTxt");
+const bienv = document.getElementById("bienv");
+
+let proc = false;   // bloquea el envio mientras se consulta
+
+// suave al agregar mensajes, instantaneo mientras escribe
+function irAbajo(suave = true) {
+    chat.scrollTo({ top: chat.scrollHeight, behavior: suave ? "smooth" : "auto" });
+}
+
+function ponEstado(clase, texto) {
+    est.className = "estado " + clase;
+    estTxt.textContent = texto;
+}
+
+// crea una burbuja y la agrega al chat
+function msg(tipo, texto, extra = "") {
+    if (bienv && bienv.parentNode) bienv.remove();
+
+    const fila = document.createElement("div");
+    fila.className = "fila " + tipo;
+
+    const bur = document.createElement("div");
+    bur.className = "burb " + extra;
+
+    const tit = document.createElement("span");
+    tit.className = "tit";
+    tit.textContent = { usuario: "TÚ", respuesta: "MEDUSA AI", sistema: "MEDUSA" }[tipo];
+
+    const tx = document.createElement("div");
+    tx.className = "txt";
+    tx.textContent = texto;
+
+    bur.append(tit, tx);
+    fila.appendChild(bur);
+    chat.appendChild(fila);
+    irAbajo();
+
+    return { fila, tx };
+}
+
+// indicador de "pensando"
+function pensando() {
+    const m = msg("sistema", "");
+    m.tx.innerHTML = '<div class="pens"><i></i><i></i><i></i></div>';
+    return m.fila;
+}
+
+// efecto maquina de escribir (pocos repintados, textos largos no se arrastran)
+function escribir(el, texto, fin) {
+    el.classList.add("escribiendo");
+    let i = 0;
+    const paso = Math.max(4, Math.ceil(texto.length / 100));
+
+    const iv = setInterval(() => {
+        i += paso;
+        el.textContent = texto.slice(0, i);
+        irAbajo(false);
+        if (i >= texto.length) {
+            clearInterval(iv);
+            el.textContent = texto;
+            el.classList.remove("escribiendo");
+            if (fin) fin();
+        }
+    }, 30);
+}
+
+// chips de fuentes (paginas)
+function fuentes(pags) {
+    const f = document.createElement("div");
+    f.className = "fuentes";
+
+    if (pags && pags.length) {
+        pags.forEach(p => {
+            const c = document.createElement("span");
+            c.className = "chip";
+            c.textContent = "PÁG. " + p;
+            f.appendChild(c);
+        });
+    } else {
+        const c = document.createElement("span");
+        c.className = "chip vacio";
+        c.textContent = "SIN FRAGMENTOS ENCONTRADOS";
+        f.appendChild(c);
+    }
+
+    chat.appendChild(f);
+    irAbajo();
+}
+
+function bloquear(si) {
+    proc = si;
+    bot.disabled = si;
+    ent.disabled = si;
+    if (si) ponEstado("proc", "PROCESANDO");
+    else { ponEstado("", "RAG ACTIVO"); ent.focus(); }
+}
+
+async function enviar(preg) {
+    if (proc) return;
+    preg = preg.trim();
+    if (!preg) return;
+
+    ent.value = "";
+    msg("usuario", preg);
+    bloquear(true);
+    const esp = pensando();
+
+    try {
+        const r = await fetch("/api/consultar", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ pregunta: preg })
+        });
+        const d = await r.json();
+        esp.remove();
+
+        if (!r.ok || d.error) {
+            msg("respuesta", "Ocurrió un error al consultar el modelo:\n\n" + (d.error || r.status), "error");
+            bloquear(false);
+            return;
+        }
+
+        const m = msg("respuesta", "");
+        escribir(m.tx, d.respuesta, () => {
+            fuentes(d.paginas);
+            bloquear(false);
+        });
+
+    } catch (e) {
+        esp.remove();
+        msg("respuesta", "No pude conectar con el servidor:\n\n" + e.message, "error");
+        bloquear(false);
+    }
+}
+
+form.addEventListener("submit", e => {
+    e.preventDefault();   // enter tambien dispara el submit
+    enviar(ent.value);
+});
+
+document.querySelectorAll(".sug").forEach(b => {
+    b.addEventListener("click", () => enviar(b.textContent));
+});
+
+// pregunta al servidor si el modelo ya cargo
+async function revisarEstado() {
+    try {
+        const r = await fetch("/api/estado");
+        const d = await r.json();
+
+        if (d.listo) {
+            if (!proc) ponEstado("", "RAG ACTIVO");
+            return;
+        }
+        if (d.error) { ponEstado("err", "ERROR AL CARGAR"); return; }
+
+        ponEstado("carga", "CARGANDO MODELO");
+    } catch (e) {
+        ponEstado("err", "SIN CONEXIÓN");
+    }
+    setTimeout(revisarEstado, 2000);
+}
+
+revisarEstado();
+</script>
+</body>
+</html>

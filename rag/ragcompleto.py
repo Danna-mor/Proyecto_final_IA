@@ -27,6 +27,26 @@ class ModeloRAG:
     def recuperar(self, pregunta):
         return self.indice.similarity_search(pregunta, k=FRAGMENTOS_POR_PREGUNTA)
 
+    # NUEVO: método para utilizar desde la interfaz gráfica
+    def consultar(self, pregunta):
+        fragmentos = self.recuperar(pregunta)
+
+        contexto = "\n\n".join(
+            f.page_content for f in fragmentos
+        )
+
+        respuesta = self.cadena.invoke({
+            "contexto": contexto,
+            "pregunta": pregunta
+        })
+
+        paginas = sorted({
+            f.metadata.get("page", 0) + 1
+            for f in fragmentos
+        })
+
+        return respuesta.content, paginas
+
     def generar_respuesta(self):
         while True:
             pregunta = input("\nUsuario: ").strip()
